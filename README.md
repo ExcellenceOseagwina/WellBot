@@ -1,104 +1,94 @@
 # WellBot
 
-WellBot is a web based student support assistant for Wellspring University. Students can create an account, verify their email, ask questions from a curated university knowledge base, and revisit recent conversations.
+WellBot is a student support web app for Wellspring University. Students can register with their matric number, verify their email, ask questions about university services, and view their recent chat history.
 
-## Features
+The browser UI is built with HTML, CSS, and JavaScript. An Express server serves the frontend and provides the API. Chat answers come from a curated JSON knowledge base; the app does not call an external AI service.
 
-- Responsive pages for the home screen, about page, signup, login, email verification, password reset, chatbot, and conversation history.
-- Express API for student accounts, email verification, password recovery, chat, and conversation history.
-- A local question matching engine that uses `backend/data/knowledgeBase.json` to choose answers and related suggestions.
-- Supabase persistence, with temporary in memory storage when Supabase is not configured or unavailable.
-- Optional SMTP delivery for verification and password reset emails. Without SMTP, development links are returned by the API.
+## What students can do
 
-## Requirements
+- Create an account and verify an email address.
+- Sign in with a matric number and password.
+- Ask questions and receive a matched answer with related suggestions.
+- Request a password reset and review up to 50 recent conversations.
 
-- Node.js and npm
-- Supabase project for data that should persist across server restarts (optional for local development)
-- SMTP account for sending email to inboxes (optional for local development)
+## Run the app locally
 
-## Run locally
+You need Node.js and npm. Supabase and SMTP are optional for local development.
 
-1. Install packages:
+```bash
+npm install
+```
 
-   ```bash
-   npm install
-   ```
+Create `.env` from the example:
 
-2. Create a local environment file:
+```powershell
+Copy-Item .env.example .env
+```
 
-   ```powershell
-   Copy-Item .env.example .env
-   ```
+For a local session-only setup, set `USE_MEMORY_DB=true` in `.env`, and replace `JWT_SECRET` with a private value. Memory storage is cleared when the server stops. Without working SMTP credentials, the API returns verification and password reset links for development.
 
-   Set at least a private `JWT_SECRET`. For the quickest local setup, set `USE_MEMORY_DB=true`; this keeps data in the running process and clears it when the server restarts. To use Supabase instead, set `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` and run [`backend/schema.sql`](backend/schema.sql) in the Supabase SQL Editor.
+To persist data, configure `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` in `.env`, then run [`backend/schema.sql`](backend/schema.sql) in the Supabase SQL Editor. To deliver account emails, configure working SMTP values. The sample SMTP values in `.env.example` are placeholders and must be replaced or removed.
 
-3. Start the server:
+Start the development server:
 
-   ```bash
-   npm run dev
-   ```
+```bash
+npm run dev
+```
 
-   `npm start` runs the server without nodemon. Open `http://localhost:5000`, or use the port configured by `PORT`.
+Open `http://localhost:5000`. Run `npm start` to start without nodemon. The port can be changed with `PORT`.
 
-When SMTP is not configured, signup and password reset responses include a development link. Configure SMTP to deliver those links by email.
+## Configuration
 
-## Environment variables
-
-| Variable | Purpose |
+| Variable | Description |
 | --- | --- |
-| `PORT` | HTTP port. Defaults to `5000`. |
-| `JWT_SECRET` | Secret used to sign seven day authentication tokens. Set a long, random value. |
-| `USE_MEMORY_DB` | Set to `true` to force temporary in memory storage. |
+| `PORT` | Server port; defaults to `5000`. |
+| `JWT_SECRET` | Secret used to sign seven day login tokens. Use a long, random value. |
+| `USE_MEMORY_DB` | Set to `true` to use in memory storage even if Supabase credentials exist. |
 | `SUPABASE_URL` | Supabase project URL. |
-| `SUPABASE_SERVICE_ROLE_KEY` | Server side Supabase key. Keep it private and never put it in frontend code. |
-| `APP_BASE_URL` | Base URL used to create verification and password reset links. Defaults to the local app URL in the email service. |
+| `SUPABASE_SERVICE_ROLE_KEY` | Private server side Supabase key. Never expose it in frontend code. |
+| `APP_BASE_URL` | Base URL placed in verification and reset links. Set this to the deployed app URL in production. |
 | `SMTP_HOST` | SMTP server hostname. |
-| `SMTP_PORT` | SMTP server port. Defaults to `587`. |
-| `SMTP_USER` | SMTP account username. |
-| `SMTP_PASS` | SMTP account password or app password. |
+| `SMTP_PORT` | SMTP port; defaults to `587`. |
+| `SMTP_USER` | SMTP login username. |
+| `SMTP_PASS` | SMTP password or provider app password. |
 | `EMAIL_FROM` | Optional sender address; defaults to the SMTP username. |
 
-If usable Supabase credentials are missing, the app uses memory storage. If Supabase encounters a network or connection error, it switches to memory storage for the process. Memory data is not copied back to Supabase.
+When valid Supabase credentials are unavailable, the server uses memory storage. A network or connection failure also switches the running process to memory storage; data written there is not synchronized back to Supabase.
 
-## API
+## API routes
 
-| Method | Route | Description |
+| Method | Route | Purpose |
 | --- | --- | --- |
-| `GET` | `/api/health` | Reports server, database, and email configuration status. |
-| `POST` | `/api/auth/signup` | Creates an account and starts email verification. |
-| `POST` | `/api/auth/login` | Logs in using matric number and password after verification. |
-| `POST` | `/api/auth/verify-email` | Verifies an account using a token. |
-| `POST` | `/api/auth/resend-verification` | Requests another verification link. |
-| `POST` | `/api/auth/forgot-password` | Requests a password reset link. |
-| `POST` | `/api/auth/reset-password` | Sets a new password using a reset token. |
-| `POST` | `/api/chat` | Answers a question and saves the conversation. Requires a verified login. |
-| `GET` | `/api/conversations` | Returns up to 50 recent conversations for the logged in student. Requires a verified login. |
+| `GET` | `/api/health` | Reports app, storage, and email configuration status. |
+| `POST` | `/api/auth/signup` | Creates an account and initiates email verification. |
+| `POST` | `/api/auth/login` | Signs in with `matricNumber` and `password`. |
+| `POST` | `/api/auth/verify-email` | Verifies an account with a `token`. |
+| `POST` | `/api/auth/resend-verification` | Requests a new verification link with an `email`. |
+| `POST` | `/api/auth/forgot-password` | Requests a reset link with an `email`. |
+| `POST` | `/api/auth/reset-password` | Changes a password with `token` and `password`. |
+| `POST` | `/api/chat` | Answers a `question` and saves the result. Requires a verified login. |
+| `GET` | `/api/conversations` | Lists the signed in student's recent conversations. Requires a verified login. |
 
-Authenticated requests use `Authorization: Bearer <token>`. Signup expects `email`, `password`, `username`, and `matricNumber`; login expects `matricNumber` and `password`; chat expects `question`.
+Authenticated routes expect `Authorization: Bearer <token>`. Signup expects `email`, `username`, `matricNumber`, and `password`.
 
-## Knowledge base
+## Maintain the knowledge base
 
-Edit `backend/data/knowledgeBase.json` to add or correct answers. Each entry contains a category, question, answer, and terms used for matching. Keep university details checked against an authoritative source. The matching logic lives in `backend/chatbotEngine.js`.
+Add or update entries in [`backend/data/knowledgeBase.json`](backend/data/knowledgeBase.json). Entries contain categories, sample questions, answers, and matching terms. Keep university details current and verified. Matching and suggestion behavior is implemented in `backend/chatbotEngine.js`.
 
-## Project structure
+## Repository map
 
 ```text
-backend/
-  data/knowledgeBase.json  Chatbot questions and answers
-  schema.sql               Supabase tables and migration helpers
-  server.js                Express API and static frontend server
-  chatbotEngine.js         Question matching logic
-  emailService.js          Verification and reset email delivery
-  supabaseClient.js        Supabase setup and memory fallback
-frontend/                  HTML pages, CSS, browser scripts, and assets
-docs/                      System and user documentation
+backend/                 Express server, chatbot, email, storage, and schema
+backend/data/            Chatbot knowledge base
+frontend/                HTML pages, styles, browser scripts, and assets
+docs/                    System and user documentation
 ```
 
 ## Deployment
 
-The repository includes a Vercel configuration in `vercel.json`. Configure the production environment variables in the hosting provider, run the Supabase schema, and set `APP_BASE_URL` to the deployed site URL so email links use the correct host. Use a private production `JWT_SECRET` and keep the Supabase service role key server side.
+`vercel.json` configures the Express server for Vercel. For a persistent production setup, configure Supabase and run the schema before deploying. Set production `JWT_SECRET`, `APP_BASE_URL`, and SMTP settings in the hosting environment; keep the Supabase service role key server side.
 
-## More documentation
+## Documentation
 
 - [System documentation](docs/system-documentation.md)
 - [User documentation](docs/user-documentation.md)
